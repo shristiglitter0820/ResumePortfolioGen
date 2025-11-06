@@ -1,0 +1,226 @@
+# Build a “Resume/Portfolio Generator” SaaS (Apple-sleek)
+
+## Goal
+
+Create a production-grade web app where users:
+
+•⁠  ⁠Fill a form with skills/details
+•⁠  ⁠Choose from multiple templates *or* upload a reference template
+•⁠  ⁠Edit and create new templates
+•⁠  ⁠Import local templates and “re-polish” them
+•⁠  ⁠Export generated result as *PDF, DOCX, and HTML*
+•⁠  ⁠Authenticate via Firebase; all user data and assets must live in Firebase (Firestore + Storage). *No local bucket storage.*
+•⁠  ⁠UI = clean, “Apple-like”, entrepreneur-grade.
+
+## Tech Stack
+
+•⁠  ⁠*Next.js 14 (App Router) + TypeScript*
+•⁠  ⁠*Tailwind CSS* (+ preconfigured Apple-like theme: large white space, SF Pro-esque system fonts, smooth radii, subtle shadows)
+•⁠  ⁠*shadcn/ui* components, *lucide-react* icons
+•⁠  ⁠*Firebase Web v9 modular* (Auth, Firestore, Storage)
+•⁠  ⁠*Template engine:* Handlebars for token replacement (⁠ {{firstName}} ⁠, ⁠ {{skills}} ⁠, helpers)
+•⁠  ⁠*PDF export:* server route uses *Puppeteer* to print an SSR’d HTML to PDF
+•⁠  ⁠*DOCX export:* *docx* npm library (map HTML/fields to docx)
+•⁠  ⁠*HTML export:* download SSR’d HTML file
+•⁠  ⁠*File uploads:* to Firebase Storage (templates, assets, images)
+•⁠  ⁠*Validation:* zod + react-hook-form
+•⁠  ⁠*State:* React + server actions
+•⁠  ⁠*Lint/Formatting:* eslint + prettier
+•⁠  ⁠*Testing:* Playwright (critical flows) + Vitest for utilities
+•⁠  ⁠*Deployment:* Replit deployment, environment variables in Secrets
+
+## Env Vars (Replit Secrets)
+
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_API_KEY ⁠
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ⁠
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_PROJECT_ID ⁠
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ⁠
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ⁠
+•⁠  ⁠⁠ NEXT_PUBLIC_FIREBASE_APP_ID ⁠
+
+## Data Model (Firestore)
+
+Collections:
+
+•⁠  ⁠⁠ users/{userId} ⁠
+
+  * ⁠ email ⁠, ⁠ displayName ⁠, ⁠ photoURL ⁠, ⁠ createdAt ⁠
+•⁠  ⁠⁠ profiles/{userId} ⁠ (or subcollection under users)
+
+  * ⁠ basics ⁠: { firstName, lastName, headline, summary, location, links[] }
+  * ⁠ contact ⁠: { email, phone }
+  * ⁠ skills ⁠: string[]
+  * ⁠ experience ⁠: [{ company, role, startDate, endDate, bullets[] }]
+  * ⁠ projects ⁠: [{ name, description, tech[], link }]
+  * ⁠ education ⁠: [{ school, degree, startDate, endDate, details }]
+  * ⁠ custom ⁠: freeform JSON
+•⁠  ⁠⁠ templates ⁠
+
+  * ⁠ ownerId ⁠ (null for system), ⁠ name ⁠, ⁠ type ⁠ ("html" | "hbs" | "json-dsl"), ⁠ previewUrl ⁠, ⁠ createdAt ⁠, ⁠ updatedAt ⁠, ⁠ published ⁠ (bool), ⁠ tags ⁠[]
+•⁠  ⁠⁠ userTemplates/{userId}/items ⁠
+
+  * same as ⁠ templates ⁠, owned by user
+•⁠  ⁠⁠ renderJobs ⁠
+
+  * ⁠ userId ⁠, ⁠ templateId ⁠, ⁠ profileSnapshot ⁠, ⁠ format ⁠ ("pdf"|"docx"|"html"), ⁠ status ⁠, ⁠ resultUrl ⁠, ⁠ createdAt ⁠
+
+## Storage (Firebase Storage)
+
+•⁠  ⁠⁠ /templates/system/{templateId}/index.hbs ⁠
+•⁠  ⁠⁠ /templates/system/{templateId}/assets/* ⁠
+•⁠  ⁠⁠ /templates/user/{userId}/{templateId}/index.hbs ⁠
+•⁠  ⁠⁠ /renders/{userId}/{jobId}.{pdf|docx|html} ⁠
+
+## Access Rules (Firestore Security – generate a rules file)
+
+•⁠  ⁠Users can read system templates
+•⁠  ⁠Users can CRUD only their ⁠ profiles ⁠ and ⁠ userTemplates ⁠
+•⁠  ⁠Users can read only their own ⁠ renderJobs ⁠
+•⁠  ⁠Admin flag (custom claims) can publish system templates
+
+## Key Features & Pages
+
+### Public
+
+•⁠  ⁠⁠ / ⁠ Landing: hero, “Generate a beautiful resume in minutes”, CTA “Get started”
+•⁠  ⁠⁠ /login ⁠ Auth (Google + Email/Password)
+•⁠  ⁠⁠ /templates ⁠ Browse templates (system gallery with previews, tags, search)
+
+### Authenticated (protect with middleware)
+
+•⁠  ⁠⁠ /dashboard ⁠ Quick actions: “Fill Details”, “Choose Template”, “Upload Template”, recent renders
+•⁠  ⁠⁠ /profile/edit ⁠ Multi-step form with autosave to Firestore (zod-validated)
+•⁠  ⁠⁠ /builder ⁠
+
+  * Left: Profile data tabs (Basics, Experience, Projects, Skills, Education, Custom)
+  * Center: Live preview (SSR/CSR hybrid) of selected template with the user data
+  * Right: Template picker (system + my templates), style toggles (font size, spacing), color accents
+  * Actions: Export as PDF/DOCX/HTML; Save snapshot
+•⁠  ⁠⁠ /templates/my ⁠ Manage user templates (create, edit, import, delete, publish private/public toggle)
+•⁠  ⁠⁠ /templates/new ⁠ Template editor:
+
+  * Code editor for *Handlebars/HTML* (Monaco)
+  * Asset uploader (images, CSS)
+  * Live preview with profile sample JSON
+  * “Polish” action: takes a pasted HTML/CSS template and normalizes structure (strip inline styles if option selected, convert placeholders to ⁠ {{token}} ⁠, extract CSS to file)
+•⁠  ⁠⁠ /settings ⁠ Account, delete account, data export, API keys (future)
+
+### Upload & Re-polish
+
+•⁠  ⁠Accept uploads: ⁠ .html ⁠, ⁠ .hbs ⁠, ⁠ .json ⁠ (our DSL)
+•⁠  ⁠“Re-polish” pipeline:
+
+  1. Parse HTML -> extract ⁠ <style> ⁠ into ⁠ /assets/style.css ⁠
+  2. Replace detected labels with tokens (⁠ Name: ⁠ → ⁠ {{basics.firstName}} {{basics.lastName}} ⁠)
+  3. Normalize fonts/margins to design tokens
+  4. Store final template as ⁠ .hbs ⁠ + assets
+
+### Export Pipeline
+
+•⁠  ⁠*HTML:* Server action renders Handlebars -> HTML string; store to Storage; return download URL
+•⁠  ⁠*PDF:* Server action renders the same HTML within a headless *Puppeteer* instance; ⁠ page.pdf() ⁠ A4, margin presets; upload to Storage
+•⁠  ⁠*DOCX:* Build with *docx* by mapping common sections; if unsupported layout, fallback: HTML→DOCX via html-to-docx library; upload to Storage
+
+### Template Tokens (Examples)
+
+
+{{basics.firstName}} {{basics.lastName}}
+{{headline}}
+{{#each skills}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
+{{#each experience}}
+  <div class="job">
+    <div class="row">
+      <span class="company">{{company}}</span>
+      <span class="role">{{role}}</span>
+      <span class="dates">{{startDate}} – {{endDate}}</span>
+    </div>
+    <ul>
+      {{#each bullets}}<li>{{this}}</li>{{/each}}
+    </ul>
+  </div>
+{{/each}}
+
+
+Add helpers: ⁠ formatDate ⁠, ⁠ uppercase ⁠, ⁠ join ⁠.
+
+### Apple-like UI Guidance
+
+•⁠  ⁠Tailwind presets: ⁠ rounded-2xl ⁠, ⁠ shadow-[0_1px_3px_rgba(0,0,0,0.08)] ⁠, generous ⁠ px-6 py-4 ⁠, soft grays
+•⁠  ⁠Motion: subtle framer-motion fade/scale on card mount
+•⁠  ⁠Typography: ⁠ text-zinc-900 ⁠ on white, secondary ⁠ text-zinc-500 ⁠, large headings
+•⁠  ⁠Components via shadcn: Card, Tabs, Sheet (for mobile), Dialog (exports), DropdownMenu (template actions)
+
+## Routes & Server Actions (sketch)
+
+•⁠  ⁠⁠ app/api/export/pdf/route.ts ⁠ POST ⁠ { templateId, profileId } ⁠ → returns ⁠ {jobId, downloadUrl} ⁠
+•⁠  ⁠⁠ app/api/export/docx/route.ts ⁠ POST …
+•⁠  ⁠⁠ app/api/export/html/route.ts ⁠ POST …
+•⁠  ⁠⁠ app/api/templates/upload/route.ts ⁠ POST multipart → stores files, returns ⁠ templateId ⁠
+•⁠  ⁠⁠ app/api/templates/publish/route.ts ⁠ POST ⁠ { templateId, published } ⁠
+•⁠  ⁠⁠ app/api/profile/route.ts ⁠ GET/PUT current user profile
+
+## File Structure
+
+
+/app
+  /(public)
+    page.tsx                // landing
+  /login/page.tsx
+  /dashboard/page.tsx
+  /profile/edit/page.tsx
+  /builder/page.tsx
+  /templates/page.tsx
+  /templates/my/page.tsx
+  /templates/new/page.tsx
+  /api/export/{pdf,docx,html}/route.ts
+  /api/templates/{upload,publish}/route.ts
+/components
+  Form*, TemplatePreview, TemplateCard, UploadDropzone, CodeEditor, ExportDialog
+/lib
+  firebase.ts, firestore.ts, storage.ts, templates.ts (render with Handlebars),
+  exports.ts (puppeteer, docx), auth-guard.ts
+/styles/globals.css (Tailwind + tokens)
+/hooks, /types (Profile, Template, RenderJob)
+/tests (playwright + vitest)
+
+
+## Critical Requirements
+
+•⁠  ⁠*No local disk persistence* for user content; every uploaded/generated artifact goes to Firebase Storage; metadata to Firestore.
+•⁠  ⁠*Auth-guarded server actions*; verify Firebase token in API routes.
+•⁠  ⁠*Rate limiting* on export endpoints (simple in-memory per user + job status doc).
+•⁠  ⁠*Input sanitization*: sanitize uploaded HTML (DOMPurify on server).
+•⁠  ⁠*CORS* locked to our domain.
+•⁠  ⁠*Accessibility*: keyboard friendly, semantic headings, focus rings.
+
+## Starter Templates (seed on first deploy)
+
+•⁠  ⁠“Minimal Pro” (one-column, strong typography)
+•⁠  ⁠“Split Ledger” (left rail meta, right content)
+•⁠  ⁠“Timeline” (dated vertical rhythm)
+  Each with preview images and tokens already wired.
+
+## Testing (must include)
+
+•⁠  ⁠Login → Profile save → Choose template → Live preview updates
+•⁠  ⁠Upload external HTML → Re-polish → Preview works
+•⁠  ⁠Export all three formats and retrieve from Storage
+•⁠  ⁠Security: user A cannot read user B’s profile/templates/renders
+
+## Deliverables
+
+1.⁠ ⁠Running Next.js app on Replit URL
+2.⁠ ⁠Firestore security rules file & Storage rules file
+3.⁠ ⁠README with setup steps (Firebase config, env, deploy), and template authoring guide
+4.⁠ ⁠Seed script to publish 3 system templates
+5.⁠ ⁠Playwright tests for core flows
+
+## Nice-to-Have (if time permits)
+
+•⁠  ⁠Versioned templates with diff
+•⁠  ⁠Collaborator sharing (view/edit) by email
+•⁠  ⁠Webhooks for export completion
+•⁠  ⁠“AI Polish” button to refactor uploaded HTML/CSS to our design tokens (client-callable function, but no external API required)
+
+Please scaffold the full project, install dependencies, wire Firebase, and produce an initial polished UI and the three seed templates with working export.
+
